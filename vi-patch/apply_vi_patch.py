@@ -15,6 +15,15 @@ import re
 import shutil
 from pathlib import Path
 
+import sys
+
+# Windows runner/PowerShell có thể dùng codepage cp1252 -> in tiếng Việt sẽ lỗi.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 PATCH_DIR = Path(__file__).resolve().parent
 
 
