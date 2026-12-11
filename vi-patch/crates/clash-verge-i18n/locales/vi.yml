@@ -29,11 +29,6 @@ notifications:
   appQuit:
     title: Sắp thoát
     body: Clash Verge sắp thoát.
-  updateReady:
-    title: Cập nhật Clash Verge
-    body: Phiên bản mới (v{version}) đã được tải về và sẵn sàng cài đặt.
-    installNow: Cài ngay
-    later: Để sau
 service:
   adminInstallPrompt: Cài dịch vụ Clash Verge cần quyền quản trị viên.
   adminUninstallPrompt: Gỡ dịch vụ Clash Verge cần quyền quản trị viên.

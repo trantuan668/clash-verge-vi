@@ -98,6 +98,9 @@
         "directMode": "Chế độ trực tiếp",
         "group": "Nhóm",
         "proxy": "Proxy",
+        "ruleTarget": "Đích quy tắc",
+        "defaultRoute": "Mặc định",
+        "ruleCount": "{{count}} quy tắc",
         "noActiveNode": "Chưa có node proxy nào được chọn"
       },
       "status": {
