@@ -1,0 +1,34 @@
+{
+  "page": {
+    "title": "Kết nối"
+  },
+  "components": {
+    "fields": {
+      "host": "Máy chủ",
+      "dlSpeed": "Tốc độ tải về",
+      "ulSpeed": "Tốc độ tải lên",
+      "chains": "Chuỗi proxy",
+      "rule": "Quy tắc",
+      "process": "Tiến trình",
+      "time": "Thời gian",
+      "source": "Nguồn",
+      "destination": "Đích",
+      "destinationPort": "Cổng đích",
+      "type": "Loại"
+    },
+    "order": {
+      "default": "Mặc định",
+      "uploadSpeed": "Tốc độ tải lên",
+      "downloadSpeed": "Tốc độ tải về"
+    },
+    "actions": {
+      "active": "Đang hoạt động",
+      "closed": "Đã đóng",
+      "closeConnection": "Đóng kết nối"
+    },
+    "columnManager": {
+      "title": "Cột hiển thị",
+      "dragHandle": "Tay nắm kéo"
+    }
+  }
+}

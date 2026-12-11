@@ -1,0 +1,124 @@
+name: Build Vietnamese release
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: 'Upstream tag (vd: v2.5.10). Bỏ trống = bản mới nhất'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-vi
+  cancel-in-progress: false
+
+env:
+  HUSKY: '0'
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout patch repo
+        uses: actions/checkout@v4
+
+      - name: Plan version
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts-vi/ci-release.mjs plan "${{ inputs.upstream_tag }}"
+
+      - name: Nothing to do
+        if: steps.plan.outputs.skip == 'true'
+        run: echo "Khong co ban upstream moi - bo qua."
+
+      - name: Checkout upstream source
+        if: steps.plan.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: clash-verge-rev/clash-verge-rev
+          ref: ${{ steps.plan.outputs.upstream_tag }}
+          path: app
+          fetch-depth: 1
+
+      - name: Apply Vietnamese patch
+        if: steps.plan.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          python vi-patch/apply_vi_patch.py --repo app --updater-artifacts true --pubkey-file vi-patch/pubkey.txt --channel-file vi-patch/channel.json
+
+      - name: Set version
+        if: steps.plan.outputs.skip != 'true'
+        run: node scripts-vi/ci-release.mjs set-version ${{ steps.plan.outputs.version }}
+
+      - name: Setup pnpm
+        if: steps.plan.outputs.skip != 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - name: Setup Node
+        if: steps.plan.outputs.skip != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+
+      - name: Install dependencies
+        if: steps.plan.outputs.skip != 'true'
+        working-directory: app
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Rust build
+        if: steps.plan.outputs.skip != 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app -> target
+
+      - name: Download sidecars and geo data
+        if: steps.plan.outputs.skip != 'true'
+        working-directory: app
+        run: pnpm run prebuild x86_64-pc-windows-msvc
+
+      - name: Build signed installer
+        if: steps.plan.outputs.skip != 'true'
+        working-directory: app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          NODE_OPTIONS: '--max-old-space-size=4096'
+        run: pnpm build
+
+      - name: Upload installer artifact
+        if: steps.plan.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clash-verge-vi-${{ steps.plan.outputs.version }}
+          path: |
+            app/target/release/bundle/nsis/*.exe
+            app/target/release/bundle/nsis/*.sig
+          if-no-files-found: error
+
+      - name: Publish release and update manifest
+        if: steps.plan.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts-vi/ci-release.mjs publish ${{ steps.plan.outputs.version }} ${{ steps.plan.outputs.upstream_tag }}
+
+      - name: Commit build state
+        if: steps.plan.outputs.skip != 'true'
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/last-upstream.txt
+          git commit -m "chore: build v${{ steps.plan.outputs.version }} from ${{ steps.plan.outputs.upstream_tag }}"
+          git push origin HEAD
