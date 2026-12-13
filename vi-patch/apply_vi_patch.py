@@ -80,7 +80,9 @@ def patch_text(path: Path, transform, label: str, report: Report, check: bool):
     if not check:
         path.write_text(updated, encoding="utf-8", newline="\n")
 def patch_i18n_ts(text: str) -> str:
-    if not re.search(r"export const supportedLanguages = \[\s*'vi',", text):
+    match = re.search(r"export const supportedLanguages = \[(.*?)\]", text, re.S)
+    has_vi = bool(match and re.search(r"['\"]vi['\"]", match.group(1)))
+    if not has_vi:
         text = re.sub(
             r"(export const supportedLanguages = \[)",
             r"\1\n  'vi',",
@@ -152,22 +154,31 @@ def patch_tauri_conf(text: str, artifacts: str) -> str:
     )
 
 
-def copy_locales(repo: Path, report: Report, check: bool):
+def copy_locales(repo: Path, report: Report, check: bool, overwrite: bool = False):
     src_root = PATCH_DIR / "src" / "locales" / "vi"
     dst_root = repo / "src" / "locales" / "vi"
     if not check:
         dst_root.mkdir(parents=True, exist_ok=True)
     for src in sorted(src_root.glob("*.json")):
         dst = dst_root / src.name
-        if dst.exists() and read(dst) == read(src):
-            continue
+        if dst.exists():
+            if read(dst) == read(src):
+                continue
+            if not overwrite:
+                report.skip(f"src/locales/vi/{src.name} (giữ bản của upstream)")
+                continue
         report.change(f"src/locales/vi/{src.name}")
         if not check:
             shutil.copyfile(src, dst)
 
     src_yml = PATCH_DIR / "crates" / "clash-verge-i18n" / "locales" / "vi.yml"
     dst_yml = repo / "crates" / "clash-verge-i18n" / "locales" / "vi.yml"
-    if src_yml.exists() and not (dst_yml.exists() and read(dst_yml) == read(src_yml)):
+    if src_yml.exists():
+        if dst_yml.exists() and read(dst_yml) == read(src_yml):
+            return
+        if dst_yml.exists() and not overwrite:
+            report.skip("crates/clash-verge-i18n/locales/vi.yml (giữ bản của upstream)")
+            return
         report.change("crates/clash-verge-i18n/locales/vi.yml")
         if not check:
             dst_yml.parent.mkdir(parents=True, exist_ok=True)
@@ -222,6 +233,11 @@ def main():
     parser.add_argument("--autofill", action="store_true", help="Điền tiếng Anh cho key mới")
     parser.add_argument("--check", action="store_true", help="Chỉ kiểm tra, không ghi file")
     parser.add_argument(
+        "--overwrite-locales",
+        action="store_true",
+        help="Ghi đè locale vi kể cả khi upstream đã có (mặc định: giữ bản upstream)",
+    )
+    parser.add_argument(
         "--updater-artifacts",
         choices=["true", "false"],
         default="false",
@@ -242,7 +258,7 @@ def main():
     repo = Path(args.repo).resolve()
     report = Report()
 
-    copy_locales(repo, report, args.check)
+    copy_locales(repo, report, args.check, overwrite=args.overwrite_locales)
     patch_text(
         repo / "src" / "services" / "i18n.ts",
         patch_i18n_ts,
